@@ -19,10 +19,11 @@ jobs:
     permissions:
       contents: write
     uses: umbrellio/github-workflows/.github/workflows/gem-release.yml@v1
-    secrets: inherit
+    secrets:
+      GEM_HOST_API_KEY: ${{ secrets.GEM_HOST_API_KEY }}
 ```
 
-The repository needs exactly one `*.gemspec` in its root; the gem name and version are read from it. `GEM_HOST_API_KEY` comes from the organization secrets. Pass `with: ruby-version: "<version>"` when the gemspec needs a Ruby other than the default.
+The repository needs exactly one `*.gemspec` in its root; the gem name and version are read from it. `GEM_HOST_API_KEY` comes from the organization secrets and is the only secret the workflow gets. Pass `with: ruby-version: "<version>"` when the gemspec needs a Ruby other than the default.
 
 ### What a run does
 
