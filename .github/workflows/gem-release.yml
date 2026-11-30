@@ -19,10 +19,11 @@ jobs:
     concurrency:
       group: gem-release-${{ github.repository }}
       cancel-in-progress: false
+      queue: max
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: ruby/setup-ruby@v1
+      - uses: ruby/setup-ruby@13841a643d859a0b8166ebb0211afbf488121be4 # v1.346.0
         with:
           ruby-version: ${{ inputs.ruby-version }}
 
@@ -34,12 +35,13 @@ jobs:
           if [ "${#gemspecs[@]}" -ne 1 ]; then
             echo "Expected exactly one gemspec in the repository root, found ${#gemspecs[@]}" && exit 1
           fi
-          read -r name version < <(ruby -e 's = Gem::Specification.load(ARGV[0]); puts "#{s.name} #{s.version}"' "${gemspecs[0]}")
+          read -r name version prerelease < <(ruby -e 's = Gem::Specification.load(ARGV[0]); puts "#{s.name} #{s.version} #{s.version.prerelease?}"' "${gemspecs[0]}")
           {
             echo "gemspec=${gemspecs[0]}"
             echo "name=$name"
             echo "version=$version"
             echo "tag=v$version"
+            echo "prerelease=$prerelease"
           } >> "$GITHUB_OUTPUT"
 
       - name: Check what is already released
@@ -85,7 +87,13 @@ jobs:
         run: |
           git fetch --depth 1 origin tag "$TAG"
           git checkout "$TAG"
+          tagged_version=$(ruby -e 'puts Gem::Specification.load(ARGV[0]).version' "$GEMSPEC")
+          if [ "$tagged_version" != "$VERSION" ]; then
+            echo "The $TAG tag points at a commit with version $tagged_version: move or delete the tag" && exit 1
+          fi
         env:
+          GEMSPEC: ${{ steps.gem.outputs.gemspec }}
+          VERSION: ${{ steps.gem.outputs.version }}
           TAG: ${{ steps.gem.outputs.tag }}
 
       - name: Build gem
@@ -120,9 +128,10 @@ jobs:
           NAME: ${{ steps.gem.outputs.name }}
           VERSION: ${{ steps.gem.outputs.version }}
 
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         if: steps.check.outputs.released == 'false'
         with:
           tag_name: ${{ steps.gem.outputs.tag }}
           files: "*.gem"
           generate_release_notes: true
+          make_latest: ${{ steps.gem.outputs.prerelease == 'true' && 'false' || 'legacy' }}
